@@ -227,7 +227,8 @@ impl Build {
             make.env("TARGET_STRIP", strip);
         }
 
-        let mut xcflags = vec!["-fPIC"];
+        // XRAY: no fused multiply-add: lj_vmmath.c rounds like Go on amd64.
+        let mut xcflags = vec!["-fPIC", "-ffp-contract=off"];
         if self.lua52compat {
             xcflags.push("-DLUAJIT_ENABLE_LUA52COMPAT");
         }
@@ -282,7 +283,7 @@ impl Build {
         msvcbuild.arg("static");
 
         let cl = cc::windows_registry::find_tool(target, "cl.exe").expect("failed to find cl");
-        for (k, v) in cl.env() {
+        for (k, v) in cl.get_envs() {
             msvcbuild.env(k, v);
         }
 
@@ -353,6 +354,9 @@ impl Artifacts {
         println!("cargo:rerun-if-env-changed=TARGET_AR");
         println!("cargo:rerun-if-env-changed=TARGET_STRIP");
         println!("cargo:rerun-if-env-changed=MACOSX_DEPLOYMENT_TARGET");
+        // XRAY: rebuild after a change to the vendored, patched sources.
+        let sources = Path::new(env!("CARGO_MANIFEST_DIR")).join("luajit2");
+        println!("cargo:rerun-if-changed={}", sources.display());
 
         println!("cargo:rustc-link-search=native={}", self.lib_dir.display());
         for lib in self.libs.iter() {
