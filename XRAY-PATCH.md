@@ -2,7 +2,7 @@
 
 Upstream: https://github.com/mlua-rs/luajit-src-rs, crates.io luajit-src
 210.7.4+c6ffc14 (LuaJIT 2.1, commit c6ffc14), MIT licenses retained
-(`LICENSE`, `luajit2/COPYRIGHT`). Branch `ferrum/luajit-src-210.7.4` starts
+(`LICENSE`, `luajit2/COPYRIGHT`). Branch `ferrum/platform-math` starts
 at upstream commit ddc97c1, the one the crate was published from; its
 `luajit2` submodule points to the same branch of the LuaJIT fork
 (https://github.com/ferrum-org/LuaJIT), which starts at c6ffc14 and holds
@@ -110,14 +110,10 @@ and 66 strings compared with the Go sandbox.
 
 ## 5. Operators and base iterators like gopher-lua's
 
-- `lj_vmmath.c` (`lj_vm_gopow`, `lj_vm_gomod`), `vm_x64.dasc`,
-  `vm_arm64.dasc`, `vm_arm.dasc` (`BC_POW`, `BC_MOD*` via `->vm_mod`),
-  `lj_vm_foldarith`: `^` is Go's
-  `math.Pow` (with Go's amd64 `Exp` and `Log`; the FMA path when Xray
-  sets `luaJIT_xray_set_fma`, as Go does on CPUs with AVX and FMA), `%`
+- `lj_vmmath.c` (`lj_vm_gomod`), `vm_x64.dasc`, `vm_arm64.dasc`,
+  `vm_arm.dasc` (`BC_MOD*` via `->vm_mod`), `lj_vm_foldarith`: `%`
   is gopher-lua `luaModulo` (the exact remainder with the divisor's sign:
-  `5 % math.huge` is 5, not NaN). `src/lib.rs` builds with
-  `-ffp-contract=off` so C rounds like Go on amd64.
+  `5 % math.huge` is 5, not NaN). `^` is C's `pow`, as upstream.
 - `lj_tab.c` (`lj_tab_next`): `next` with an unknown key ends the
   traversal (gopher-lua returns nil).
 - `lib_base.c` (`ffh_pairs`): `pairs()` and `ipairs()` without an
@@ -176,11 +172,8 @@ LuaJIT's own function is faster, it now follows gopher-lua instead:
 - `lib_table.c`: `table.insert`, `remove`, `concat` and `sort` (Go's
   `sort.Sort`, pattern-defeating quicksort, so a comparator sees the
   calls Go makes and equal elements end up where Go puts them).
-- `lib_math.c`, `lj_vmmath.c`, VMs (`math_extern`, `math_log`): the math
-  fast functions call Go's algorithms: `exp` and `log` in C (Go's amd64
-  assembly, the FMA path inline), `log10`, the trigonometric and
-  hyperbolic functions through functions Xray sets
-  (`luaJIT_xray_set_gomath`); `math.log` takes no base, `math.deg`/`rad`
+- `lib_math.c`, VMs (`math_log`): the math fast functions call the C
+  library, as upstream; `math.log` takes no base, `math.deg`/`rad`
   compute `x * 180 / pi` and `x * pi / 180`, `math.random` is gopher-lua's
   (Go's `Intn`, its panic for an empty range). `math.max`/`min` keep the
   earlier value on a tie or a NaN (x64 swaps the SSE operands, arm64 and
@@ -192,10 +185,8 @@ LuaJIT's own function is faster, it now follows gopher-lua instead:
   int/double mixes arm64 and ARM hand it. `%` of two int32 integers runs
   an integer remainder in the VMs (x64 `idiv` with the sign fix, arm64
   and ARM `->vm_modi`), exact like Go's `Mod`; `lj_vm_gomod` uses C's `%`
-  for integers below 2^53. `lj_vm_gopow` multiplies directly for an
-  integer exponent when every product stays normal and finite (then it
-  rounds like Go's loop over the mantissa), after Go's own special cases. `math.frexp` is Go's (`lj_vm_gofrexp`: C leaves the
-  exponent of an infinity or NaN open, musl keeps garbage there).
+  for integers below 2^53. `math.frexp` gives an infinity or NaN the
+  exponent 0 (`lj_vm_gofrexp`: C leaves it open, musl keeps garbage there).
 - `lib_base.c` (`pcall`): no argument raises gopher-lua's text.
 - `lib_os.c`: `luaJIT_xray_time`, C's `time(NULL)` for Xray's `os.time`.
 - `lj_buf.c`: `string.lower`/`upper` map a non-ASCII string with Go's

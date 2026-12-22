@@ -227,8 +227,7 @@ impl Build {
             make.env("TARGET_STRIP", strip);
         }
 
-        // XRAY: no fused multiply-add: lj_vmmath.c rounds like Go on amd64.
-        let mut xcflags = vec!["-fPIC", "-ffp-contract=off"];
+        let mut xcflags = vec!["-fPIC"];
         if self.lua52compat {
             xcflags.push("-DLUAJIT_ENABLE_LUA52COMPAT");
         }
