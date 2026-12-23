@@ -202,6 +202,21 @@ clear it, Rust code (Xray's library functions, mlua's callbacks) may not,
 and a call whose results feed a variable count (`f(g())`, `{g()}`) then
 read them from a wild offset.
 
+## 9. Errors do not unwind Rust frames
+
+`src/lib.rs` builds every target but Windows with `LUAJIT_NO_UNWIND`, as
+LuaJIT itself does on iOS: the VM saves all callee-saved registers and an
+error or a yield jumps straight to the catching frame. By default it goes
+through the system's DWARF unwinder, which runs the landing pads of the Rust
+frames between: with `panic = "abort"` each `extern "C-unwind"` function has
+one that aborts the process ("panic in a function that cannot unwind"), so a
+script's error raised by mlua, by Xray's library functions or by its
+instruction hook killed the server, `pcall` or not. The jump runs no
+destructors: those frames hold nothing to drop when they raise, as mlua
+already needs for PUC Lua's `longjmp`. Windows keeps SEH (LuaJIT has no other
+mode there), which passes such frames. Test:
+`crates/app/lua/tests/release_errors.py` on the release binaries.
+
 ## MSVC
 
 `lj_strscan.c` (`lj_strscan_gofloat`): `HUGE_VAL` for infinity, as MSVC
