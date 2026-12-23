@@ -1,4 +1,4 @@
 [submodule "luajit2"]
 	path = luajit2
 	url = https://github.com/ferrum-org/LuaJIT.git
-	branch = ferrum/platform-math
+	branch = ferrum/no-unwind-platform-math

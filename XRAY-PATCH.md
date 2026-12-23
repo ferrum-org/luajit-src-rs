@@ -217,6 +217,17 @@ already needs for PUC Lua's `longjmp`. Windows keeps SEH (LuaJIT has no other
 mode there), which passes such frames. Test:
 `crates/app/lua/tests/release_errors.py` on the release binaries.
 
+## 10. Recursion through C functions is a Lua error
+
+`lj_api.c` (`lua_call`), `lj_def.h` (`LJ_MAX_CCALLS`): a callback of
+`string.gsub` or `table.sort` runs on the native stack, 8.4 KB a level for
+`string.gsub` with glibc, so a script recursing through one overflowed a 2 MiB
+thread long before the Lua stack and killed the process. The 101st nested C
+frame raises `stack overflow`, which `pcall` catches; gopher-lua's 256-call
+limit stops the same recursion at about 127 levels. The depth is counted on
+the C frame chain, so an error needs no bookkeeping. Test:
+`recursion_through_c_functions_is_a_stack_overflow_error` (crates/app/lua).
+
 ## MSVC
 
 `lj_strscan.c` (`lj_strscan_gofloat`): `HUGE_VAL` for infinity, as MSVC
