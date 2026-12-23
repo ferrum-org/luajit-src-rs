@@ -233,6 +233,10 @@ impl Build {
             xcflags.push("-DLUAJIT_ENABLE_LUA52COMPAT");
         }
 
+        if !target.contains("windows") {
+            xcflags.push("-DLUAJIT_NO_UNWIND");
+        }
+
         let debug = self.debug.unwrap_or(cfg!(debug_assertions));
         if debug {
             make.env("CCDEBUG", "-g");
